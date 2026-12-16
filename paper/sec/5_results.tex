@@ -1,0 +1,154 @@
+\section{Results and Analysis}
+\label{sec:results}
+
+\subsection{Main Benchmark and Cross-Retriever Results}
+\label{sec:main_results}
+
+\Cref{tab:main_hybrid} reports full results on the Hybrid-RRF backbone across both 1,000-query test sets, and \cref{tab:bm25_only} reports results on the strong BM25-only backbone.
+
+\begin{table*}[t]
+  \caption{Main benchmark comparison under the \textbf{Hybrid-RRF} backbone ($T_{\max}=3$, $K_{\mathrm{ctx}}=5$, $N=1{,}000$ test queries per dataset). Single-hop BM25 and Dense rows are shown for backbone reference. Best iterative results per column are in \textbf{bold}. $\uparrow$ higher is better; $\downarrow$ lower is better.}
+  \label{tab:main_hybrid}
+  \centering
+  \setlength{\tabcolsep}{4.2pt}
+  \small
+  \begin{tabular}{@{}l|cccccc|cccccc@{}}
+    \toprule
+    & \multicolumn{6}{c|}{\textbf{HotpotQA} (11,729-passage open pool)} & \multicolumn{6}{c}{\textbf{2WikiMultiHopQA} (7,382-passage open pool)} \\
+    \textbf{Method} & SF@5$\uparrow$ & SF@2$\uparrow$ & SF-F1$\uparrow$ & Hops$\downarrow$ & PSR$\downarrow$ & Ans$\uparrow$ & SF@5$\uparrow$ & SF@2$\uparrow$ & SF-F1$\uparrow$ & Hops$\downarrow$ & PSR$\downarrow$ & Ans$\uparrow$ \\
+    \midrule
+    Single-Hop BM25 & 49.3 & 24.8 & 41.5 & 1.00 & -- & 67.2 & 34.3 & 22.1 & 42.0 & 1.00 & -- & 54.0 \\
+    Single-Hop Dense & 9.5 & 3.4 & 18.5 & 1.00 & -- & 42.8 & 5.2 & 1.4 & 10.5 & 1.00 & -- & 14.9 \\
+    Single-Hop Hybrid & 32.8 & 13.1 & 34.2 & 1.00 & -- & 62.8 & 18.9 & 6.1 & 33.1 & 1.00 & -- & 42.9 \\
+    \midrule
+    PRF-Iter ($T=3$) & 33.6 & 12.7 & 33.8 & 3.00 & 0.0 & 61.7 & 20.8 & 6.2 & 33.3 & 3.00 & 0.0 & 44.0 \\
+    Entity-Iter (Fixed, $T=3$) & 33.8 & 13.0 & 34.2 & 3.00 & 0.0 & 63.2 & 20.5 & 6.1 & 33.4 & 3.00 & 0.0 & 43.2 \\
+    Score-Thresh Stop & 32.7 & 12.7 & 34.2 & \textbf{1.35} & 62.8 & 63.1 & 19.0 & 6.6 & 33.1 & \textbf{1.26} & 76.1 & 43.0 \\
+    Margin-Drop Stop & 33.8 & 12.1 & 34.3 & 2.19 & 52.9 & 63.5 & 20.9 & 5.7 & 33.6 & 2.33 & 52.3 & 43.5 \\
+    \textbf{\method (Ours)} & \textbf{50.8} & \textbf{21.9} & \textbf{40.4} & 2.73 & \textbf{5.0} & \textbf{72.2} & \textbf{43.8} & \textbf{21.1} & \textbf{43.0} & 2.52 & \textbf{17.0} & \textbf{64.2} \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+  \caption{Cross-retriever generalization under the strong \textbf{BM25-only} backbone ($T_{\max}=3$, $K_{\mathrm{ctx}}=5$, $N=1{,}000$ test queries per dataset). \method delivers even larger absolute recall gains when paired with a sharp lexical retriever.}
+  \label{tab:bm25_only}
+  \centering
+  \setlength{\tabcolsep}{4.0pt}
+  \small
+  \begin{tabular}{@{}l|ccccccc|ccccccc@{}}
+    \toprule
+    & \multicolumn{7}{c|}{\textbf{HotpotQA (BM25 Backbone)}} & \multicolumn{7}{c}{\textbf{2WikiMultiHopQA (BM25 Backbone)}} \\
+    \textbf{Method} & SF@5$\uparrow$ & SF@2$\uparrow$ & SF-F1$\uparrow$ & Hops$\downarrow$ & PSR$\downarrow$ & Ans$\uparrow$ & QAF1$\uparrow$ & SF@5$\uparrow$ & SF@2$\uparrow$ & SF-F1$\uparrow$ & Hops$\downarrow$ & PSR$\downarrow$ & Ans$\uparrow$ & QAF1$\uparrow$ \\
+    \midrule
+    Single-Hop BM25 & 49.3 & 24.8 & 41.5 & 1.00 & -- & 67.2 & 11.4 & 34.3 & 22.1 & 42.0 & 1.00 & -- & 54.0 & 10.8 \\
+    Entity-Iter (Fixed) & 54.6 & 24.2 & 42.9 & 3.00 & 0.0 & 72.1 & 11.7 & 42.6 & 20.2 & 45.8 & 3.00 & 0.0 & 62.6 & 10.6 \\
+    Score-Thresh Stop & 49.2 & 24.4 & 41.5 & \textbf{1.12} & 49.5 & 67.2 & 11.2 & 34.4 & 21.9 & 42.0 & \textbf{1.10} & 64.3 & 54.0 & 10.5 \\
+    Margin-Drop Stop & 55.4 & 25.0 & 43.3 & 2.24 & 34.1 & 72.2 & 11.1 & 42.5 & 20.9 & 45.5 & 2.41 & 33.3 & 62.3 & 10.7 \\
+    \textbf{\method (Ours)} & \textbf{69.6} & \textbf{32.3} & \textbf{47.6} & 2.64 & \textbf{4.5} & \textbf{79.8} & \textbf{12.3} & \textbf{61.5} & \textbf{34.8} & \textbf{50.5} & 2.21 & \textbf{20.1} & \textbf{78.6} & \textbf{10.9} \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\paragraph{Substantial Multi-Hop Recall Gains.}
+Under Hybrid-RRF (\cref{tab:main_hybrid}), \method boosts \texttt{Full-SF@5} from 32.8\% (Single-Hop Hybrid) and 33.8\% (Fixed Entity-Iter) to \textbf{50.8\%} on HotpotQA (+17.0 points, 95\% paired bootstrap CI $[+14.2, +19.8]$), and from 18.9\% / 20.5\% to \textbf{43.8\%} on 2WikiMultiHopQA (+23.3 points vs.\ Fixed Entity-Iter, 95\% CI $[+20.6, +26.1]$).
+Crucially, these gains are achieved while using \emph{fewer} retrieval hops than fixed 3-hop iteration (2.73 vs.\ 3.00 on HotpotQA; 2.52 vs.\ 3.00 on 2WikiMultiHopQA).
+Answer grounding (\texttt{Ans-in-Ctx}) rises correspondingly by +9.0 points on HotpotQA ($[+6.9, +11.2]$) and +21.0 points on 2WikiMultiHopQA ($[+18.3, +23.8]$).
+
+\paragraph{Why BM25 Outperforms Hybrid-RRF and How \method Amplifies Both.}
+A candid observation from \cref{tab:main_hybrid} is that Single-Hop BM25 (49.3\% / 34.3\%) substantially outperforms Single-Hop Dense-LSA (9.5\% / 5.2\%) and therefore also Single-Hop Hybrid-RRF (32.8\% / 18.9\%), because low-rank SVD blurs rare proper-noun entity tokens essential in Wikipedia multi-hop retrieval.
+When \method is paired directly with the strong BM25 backbone (\cref{tab:bm25_only}), \texttt{Full-SF@5} surges to \textbf{69.6\%} on HotpotQA (+20.3 points over Single-Hop BM25, +15.0 points over Fixed Entity-Iter) and \textbf{61.5\%} on 2WikiMultiHopQA (+27.2 points over Single-Hop BM25, +18.9 points over Fixed Entity-Iter), while reducing average hops to \textbf{2.21} on 2WikiMultiHopQA (26.3\% fewer hops than Fixed $T=3$).
+At strict top-2 precision (\texttt{Full-SF@2}), \method improves over Fixed Entity-Iter by +8.1 points on HotpotQA (32.3\% vs.\ 24.2\%) and +14.6 points on 2WikiMultiHopQA (34.8\% vs.\ 20.2\%), demonstrating that bridge-coherent pruning concentrates complete supporting chains at the very top of the context window.
+
+\subsection{Pareto Frontier and Stopping Calibration}
+\label{sec:pareto}
+
+\Cref{fig:pareto} sweeps the hop budget $T_{\max} \in \{1, 2, 3, 4, 5\}$ under Hybrid-RRF.
+\method strictly dominates every baseline across the entire budget frontier: at $T_{\max}=2$ ($\bar{T}=1.92$ hops on HotpotQA, $1.87$ on 2WikiMultiHopQA), \method already exceeds the recall of Fixed Entity-Iter run all the way to $T_{\max}=5$ ($\bar{T}=5.00$ hops).
+Moreover, \method's recall continues climbing smoothly through $T_{\max}=3$ and saturates gracefully without drifting, whereas unconstrained iteration flattens early.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.96\linewidth]{figures/fig2_pareto_frontier.pdf}
+  \caption{Efficiency-accuracy Pareto frontier (\texttt{Full-SF@5} vs.\ average retrieval hops $\bar{T}$) across hop budgets $T_{\max} \in \{1,2,3,4,5\}$ on HotpotQA and 2WikiMultiHopQA. \method dominates fixed-hop and scalar adaptive baselines across all budgets.}
+  \label{fig:pareto}
+\end{figure*}
+
+\Cref{fig:stopping_cats}(a) highlights the core failure mode of scalar stopping heuristics.
+On HotpotQA (BM25 / Hybrid), \texttt{Score-Thresh Stop} halts at $\bar{T}=1.12 / 1.35$ hops, causing \textbf{49.5\% / 62.8\% premature stops (PSR)}; on 2WikiMultiHopQA its PSR reaches \textbf{64.3\% / 76.1\%}.
+\texttt{Margin-Drop Stop} still suffers 33.3\%--52.9\% PSR.
+By requiring structural bridge resolution before halting, \method cuts PSR to just \textbf{4.5\% / 5.0\%} on HotpotQA (an \textbf{11.0$\times$--12.6$\times$ reduction} vs.\ Score-Thresh) and \textbf{20.1\% / 17.0\%} on 2WikiMultiHopQA.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.98\linewidth]{figures/fig3_stopping_and_categories.pdf}
+  \caption{\textbf{(a)} Premature Stop Rate (PSR, lower is better) across stopping policies under Hybrid-RRF. \textbf{(b)} Per-category \texttt{Full-SF@5} breakdown across HotpotQA (\texttt{bridge}, \texttt{comparison}) and 2WikiMultiHopQA (\texttt{compositional}, \texttt{comparison}, \texttt{inference}, \texttt{bridge\_comparison}).}
+  \label{fig:stopping_cats}
+\end{figure*}
+
+\subsection{Component Ablations and Sensitivity}
+\label{sec:ablation}
+
+\Cref{tab:ablation} and \cref{fig:ablation}(a) isolate the contribution of each module in \method:
+\begin{itemize}
+    \item \textbf{Removing Graph Pruning} (\texttt{w/o GraphPruning}) causes the largest single drop in \texttt{Full-SF@5} (-11.6 points on HotpotQA, -14.5 points on 2WikiMultiHopQA) and collapses \texttt{Full-SF@2} from 21.9\% to 12.5\% and from 21.1\% to 8.6\%, confirming that multi-hop retrieval without bridge-coherent pruning loses gold documents to distractor dilution.
+    \item \textbf{Removing Bridge-Salience} (\texttt{w/o BridgeSalience}, reverting to uniform entity counts) drops \texttt{Full-SF@5} by -4.9 points on HotpotQA and -12.3 points on 2WikiMultiHopQA, showing that IDF, anchor-support, and corpus-title priors are vital for targeting the true bridge entity.
+    \item \textbf{Removing Structural Coverage Gate} (\texttt{w/o StructGate}) causes PSR to explode from \textbf{5.0\% to 42.6\%} on HotpotQA (+37.6 pts) and from \textbf{17.0\% to 43.1\%} on 2WikiMultiHopQA (+26.1 pts), while simultaneously increasing ORR (+4.5 to +8.1 pts) and lowering recall by -3.8 to -4.4 points.
+    \item \textbf{Removing Marginal Gain Gate} (\texttt{w/o GainGate}) reduces average hops (2.34 / 2.13) and cuts ORR, but increases PSR (+8.5 to +9.7 pts) and reduces \texttt{Full-SF@5} (-2.0 to -4.6 pts), confirming that coupling both criteria balances recall and budget.
+\end{itemize}
+
+\begin{table}[t]
+  \caption{Component ablation of \method under Hybrid-RRF ($T_{\max}=3$, $N=1{,}000$ per dataset). Every component contributes measurably to recall, top-2 precision, or stopping calibration.}
+  \label{tab:ablation}
+  \centering
+  \setlength{\tabcolsep}{3.1pt}
+  \footnotesize
+  \begin{tabular}{@{}l|ccc|ccc@{}}
+    \toprule
+    & \multicolumn{3}{c|}{\textbf{HotpotQA}} & \multicolumn{3}{c}{\textbf{2WikiMultiHopQA}} \\
+    \textbf{Variant} & SF@5 & Hops & PSR & SF@5 & Hops & PSR \\
+    \midrule
+    \textbf{\method (Full)} & \textbf{50.8} & 2.73 & \textbf{5.0} & \textbf{43.8} & 2.52 & \textbf{17.0} \\
+    w/o BridgeSalience & 45.9 & 2.71 & 6.4 & 31.5 & 2.50 & 18.8 \\
+    w/o StructGate & 46.4 & 2.29 & 42.6 & 40.0 & 2.42 & 43.1 \\
+    w/o GainGate & 48.8 & \textbf{2.34} & 13.5 & 39.2 & \textbf{2.13} & 26.7 \\
+    w/o GraphPruning & 39.2 & 2.73 & 6.7 & 29.3 & 2.52 & 18.1 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.98\linewidth]{figures/fig4_ablation_sensitivity.pdf}
+  \caption{\textbf{(a)} Component ablation across HotpotQA and 2WikiMultiHopQA. \textbf{(b)} Development-set hyperparameter sensitivity grid over structural coverage threshold $\tau_{\mathrm{cov}}$ and marginal gain threshold $\epsilon_{\mathrm{gain}}$, annotating \texttt{Full-SF@5} and average hops ($\bar{T}$).}
+  \label{fig:ablation}
+\end{figure*}
+
+\Cref{fig:ablation}(b) shows the $4 \times 4$ development-set sensitivity heatmap over $(\tau_{\mathrm{cov}}, \epsilon_{\mathrm{gain}})$.
+Performance is smooth and robust across a wide operating plateau ($\tau_{\mathrm{cov}} \in [0.60, 0.80]$, $\epsilon_{\mathrm{gain}} \in [0.15, 0.40]$), requiring no fragile per-dataset tuning.
+
+\subsection{Category Breakdown and Qualitative Trajectories}
+\label{sec:qualitative}
+
+\Cref{fig:stopping_cats}(b) disaggregates \texttt{Full-SF@5} by reasoning type.
+On 2WikiMultiHopQA \texttt{compositional} queries ($n=414$), \method lifts recall from 13.5\% (Single-Hop) and 18.4\% (Fixed Entity-Iter) to \textbf{56.0\%} (+37.6 points).
+On \texttt{comparison} queries, Fixed Entity-Iter actually \emph{degrades} recall relative to Single-Hop (44.3\% $\to$ 38.8\% on HotpotQA; 38.3\% $\to$ 33.6\% on 2Wiki) due to semantic drift, whereas \method improves recall to \textbf{55.7\%} and \textbf{55.3\%} while halting earlier ($\bar{T}=2.28$ / $2.30$ hops).
+Importantly, \cref{fig:stopping_cats}(b) also exposes a clear failure mode on 2WikiMultiHopQA \texttt{bridge\_comparison} ($n=217$), where all methods remain low (0.5\% $\to$ 2.3\%, $\bar{T}=1.92$): these queries require \emph{four} distinct supporting passages across two parallel 2-hop chains, which exceeds a single-branch sequential $T_{\max}=3$ budget and triggers premature comparison-mode halting once the two initial anchors are retrieved.
+
+\Cref{tab:cases} presents two concrete test trajectories illustrating \method's behavior: (1) on a HotpotQA \texttt{bridge} query, \texttt{Score-Thresh} halts at Hop 1 missing \textit{Jet Airways}, whereas \method detects low structural coverage ($C(\mathcal{G}_1)=0.38$), queries the bridge entity, raises $C(\mathcal{G}_2)=0.88$ with $\Delta I_2=0.0$, and halts at Hop 2 with both gold passages; (2) on a 2WikiMultiHopQA \texttt{comparison} query, \method verifies both anchor titles at Hop 1 ($C(\mathcal{G}_1)=1.0$) and halts immediately, saving two full retrieval hops over fixed iteration.
+
+\begin{table*}[t]
+  \caption{Qualitative multi-hop trajectories from our test sets comparing \texttt{Score-Thresh Stop}, \texttt{Entity-Iter (Fixed)}, and \method.}
+  \label{tab:cases}
+  \centering
+  \footnotesize
+  \begin{tabular}{@{}p{4.8cm}p{2.7cm}p{3.9cm}p{4.3cm}@{}}
+    \toprule
+    \textbf{Question (Type / Gold Answer)} & \textbf{Gold Docs} & \textbf{Baseline Behavior} & \textbf{\method Trajectory} \\
+    \midrule
+    \textit{Jet Airways is the second largest airline after a low cost airline located in which city?} (\texttt{bridge}, HotpotQA; Ans: \textit{Gurgaon}) & \textit{Jet Airways}, \textit{IndiGo} & \texttt{Score-Thresh}: halts at Hop 1 (\textit{Jetstar Airways}, \textit{IndiGo}); misses \textit{Jet Airways}. \texttt{Entity-Iter}: runs all 3 hops. & Hop 1: $C=0.38$ (no halt) $\to$ Bridge query \textit{Jet Airways} $\to$ Hop 2: $C=0.88, \Delta I_2=0.0$ $\to$ \textbf{Halts at Hop 2} with both gold docs. \\
+    \midrule
+    \textit{Which film was released more recently, The 7th Hunt or Gair Kanooni?} (\texttt{comparison}, 2Wiki; Ans: \textit{The 7th Hunt}) & \textit{The 7th Hunt}, \textit{Gair Kanooni} & \texttt{Entity-Iter}: wastes 3 full hops despite both anchors present at Hop 1, risking distractor drift. & Hop 1: $\mathbb{I}_{\mathrm{comp}}=1$, both anchor titles matched ($C=1.0$) $\to$ \textbf{Halts at Hop 1}, saving 2 retrieval hops. \\
+    \bottomrule
+  \end{tabular}
+\end{table*}

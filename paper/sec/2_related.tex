@@ -1,0 +1,20 @@
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Multi-Hop Retrieval and Iterative RAG.}
+Early multi-hop retrieval methods learned dense query-reformulation encoders over paired Wikipedia hops, including MDR~\cite{xiong2021mdr} and Baleen~\cite{khattab2021baleen}.
+With the rise of large language models, prompt-driven interleaved pipelines such as ReAct~\cite{yao2023react}, Self-Ask~\cite{press2023selfask}, and IRCoT~\cite{trivedi2023ircot} alternate between chain-of-thought reasoning and search queries.
+Active retrieval frameworks such as FLARE~\cite{jiang2023flare} and DRAGIN~\cite{su2024dragin} trigger retrieval dynamically when token-level generation uncertainty spikes.
+Unlike these methods, which require LLM generation at every retrieval turn, BESA-RAG operates purely over lightweight online entity-passage graphs, making it complementary to any downstream reader and free of per-hop LLM latency.
+
+\paragraph{Adaptive and Reflective Agentic RAG.}
+Recent Agentic RAG systems~\cite{singh2025agenticrag} introduce explicit control decisions over when and how to retrieve.
+Self-RAG~\cite{asai2024selfrag} fine-tunes an LLM to emit special reflection tokens (\texttt{Retrieve}, \texttt{ISREL}, \texttt{ISSUP}), while Adaptive-RAG~\cite{jeong2024adaptiverag} trains a query-complexity classifier to route between zero-hop, single-hop, and multi-hop execution.
+CRAG~\cite{yan2024crag} adds a lightweight retrieval evaluator to trigger corrective fallback actions, and Search-R1~\cite{jin2025searchr1} uses reinforcement learning to learn interleaved search-and-stop policies end-to-end.
+While effective, these approaches rely on labeled training trajectories or RL optimization that can miscalibrate under domain shift.
+BESA-RAG provides a training-free structural alternative: its stopping criterion is explicitly grounded in observable entity-passage connectivity rather than learned token probabilities.
+
+\paragraph{Graph-Structured Retrieval Memory.}
+GraphRAG~\cite{edge2024graphrag} and HippoRAG~\cite{gutierrez2024hipporag} demonstrate that modeling entity-document relations substantially improves multi-hop recall—HippoRAG via offline LLM OpenIE triple extraction followed by Personalized PageRank.
+However, offline corpus-wide KG construction is expensive to build and maintain over dynamic corpora.
+BESA-RAG instead constructs a \emph{query-local} bipartite entity-passage graph strictly online from the handful of passages retrieved during an episode, capturing bridge connectivity at negligible computational cost and zero offline indexing overhead.

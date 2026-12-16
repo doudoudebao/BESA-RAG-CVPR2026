@@ -1,0 +1,37 @@
+\section{Introduction}
+\label{sec:intro}
+
+Retrieval-Augmented Generation (RAG)~\cite{lewis2020rag} grounds knowledge-intensive reasoning in external corpora, reducing parametric hallucination.
+However, single-hop retrieve-then-read pipelines fail systematically on multi-hop questions whose supporting facts span multiple documents linked through an unobserved \emph{bridge entity}~\cite{yang2018hotpotqa,ho2020twowiki,trivedi2022musique}.
+For example, answering \emph{``Where did the director of film Dos Basuras die?''} requires first retrieving the article \emph{Dos basuras} to uncover the bridge entity \emph{Kurt Land}, and only then retrieving \emph{Kurt Land} to find the answer (\emph{New York}).
+Because the second-hop document shares almost no lexical or semantic overlap with the original query, single-hop retrievers—whether sparse~\cite{robertson2009bm25}, dense~\cite{karpukhin2020dpr}, or hybrid~\cite{cormack2009rrf}—frequently miss the bridge document altogether.
+
+To overcome single-hop blind spots, recent \emph{Agentic RAG} systems~\cite{singh2025agenticrag,yao2023react,trivedi2023ircot,asai2024selfrag,jin2025searchr1} formulate retrieval as a finite-horizon sequential decision process in which an agent iteratively decides \emph{what} to query next, \emph{when} to stop retrieving, and \emph{which} passages to keep in the final context window.
+While learned policies such as Self-RAG~\cite{asai2024selfrag}, Adaptive-RAG~\cite{jeong2024adaptiverag}, and Search-R1~\cite{jin2025searchr1} demonstrate strong gains, they require task-specific supervised or reinforcement learning trajectories and expensive LLM inference at every control step.
+Similarly, graph-indexed approaches such as HippoRAG~\cite{gutierrez2024hipporag} and GraphRAG~\cite{edge2024graphrag} require costly offline LLM triple extraction over the entire corpus before answering a single query.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.90\linewidth]{figures/fig1_architecture.pdf}
+  \caption{\textbf{Overview of BESA-RAG.} Unlike scalar score-threshold controllers (which halt prematurely when Hop-1 matches an anchor entity while missing the bridge document) or fixed-hop expanders (which waste budget and drift into distractors), BESA-RAG constructs an online query-local entity-passage bipartite graph $\mathcal{G}_t$ at each hop, selects uncovered bridge entities via Bridge-Salience scoring, gates termination via a Dual-Criterion Evidence Sufficiency Gate (structural coverage $C(\mathcal{G}_t)$ and marginal gain $\Delta I_t$), and prunes the final context by anchor-bridge chain coherence.}
+  \label{fig:arch}
+\end{figure*}
+
+In practice, many deployments require a \emph{training-free, model-agnostic, low-latency} agentic retrieval controller that operates directly over standard search indexes without per-hop LLM judge calls or offline graph indexing.
+Yet existing training-free controllers suffer from three tightly coupled failure modes:
+\begin{enumerate}
+    \item \textbf{Premature stopping under scalar score heuristics.} Stopping when the top-1 retrieval score or score margin exceeds a threshold fails on bridge questions: Hop-1 typically returns a high-confidence match for the query's anchor entity (\eg, \emph{Dos basuras}) while the bridge document (\emph{Kurt Land}) is completely absent. In our experiments, score-threshold stopping incurs 49.5\%--76.1\% premature stop rates.
+    \item \textbf{Semantic drift and over-retrieval under fixed budgets.} Fixed-$T$ pseudo-relevance feedback~\cite{lavrenko2001prf} or naive entity expansion wastes retrieval steps on already-covered comparison queries and expands frequent distractor entities, actively \emph{degrading} comparison-question recall (from 38.3\% to 33.6\% on 2WikiMultiHopQA).
+    \item \textbf{Context pollution after multi-hop accumulation.} Accumulating top-$k$ passages across $T$ hops yields up to $T \cdot k$ candidates; ranking them purely by raw retrieval scores allows high-frequency distractors from later hops to evict true supporting facts from the top-$K$ context window.
+\end{enumerate}
+
+We propose \textbf{BESA-RAG} (\textbf{B}ridge-Grounded \textbf{E}vidence \textbf{S}ufficiency and \textbf{A}daptive Stopping), a training-free, fully inspectable graph-structured controller for multi-hop Agentic RAG (\cref{fig:arch}).
+Rather than relying on opaque scalar scores or offline corpus-wide knowledge graphs, BESA-RAG builds a lightweight \emph{query-local entity-passage bipartite graph} $\mathcal{G}_t$ online as passages arrive, and coordinates three synergistic components:
+\begin{itemize}
+    \item \textbf{Bridge-Salience Sub-Query Formulation}: Ranks candidate entities extracted from top retrieved passages by anchor-passage support, title novelty, corpus specificity (IDF), and positional salience, preventing both redundant re-retrieval and distractor drift.
+    \item \textbf{Dual-Criterion Evidence Sufficiency Gate}: Separates \emph{structural completeness} $C(\mathcal{G}_t)$ (whether query anchors are covered and linked by a resolved bridge chain) from \emph{submodular marginal information gain} $\Delta I_t$, halting in one hop on already-covered comparison queries while preventing premature halting on unresolved bridge chains.
+    \item \textbf{Bridge-Coherent Context Pruning}: Selects the final top-$K$ context by rewarding passages that participate in a connected anchor-to-bridge evidence chain rather than isolated high-score distractors.
+\end{itemize}
+
+We evaluate BESA-RAG across 2,000 test questions from two standard multi-hop benchmarks—HotpotQA~\cite{yang2018hotpotqa} (11,729-passage open pool) and 2WikiMultiHopQA~\cite{ho2020twowiki} (7,382-passage open pool)—against seven baselines spanning single-hop, fixed-iteration, and adaptive stopping controllers.
+Across both BM25 and Hybrid-RRF retrieval backbones, BESA-RAG achieves large, statistically significant improvements in full supporting-fact recall (+15.0 to +27.2 points over single-hop and fixed iterative baselines; 95\% paired bootstrap CIs strictly positive), reduces average retrieval hops relative to fixed-budget expansion, cuts premature stopping by over an order of magnitude compared to score-thresholding, and reveals transparent failure boundaries on four-document parallel chains (\texttt{bridge\_comparison}).

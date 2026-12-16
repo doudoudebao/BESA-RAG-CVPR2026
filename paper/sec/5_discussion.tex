@@ -1,0 +1,18 @@
+\section{Discussion, Limitations, and Conclusion}
+\label{sec:discussion}
+
+\paragraph{Sparse vs.\ Hybrid Backbone Diagnostic.}
+An informative empirical finding in \cref{tab:main} is that Okapi BM25 substantially outperforms 192-dimensional Dense-LSA (49.30\% vs.\ 9.50\% on HotpotQA) and consequently outperforms Hybrid-RRF (32.80\%) on open-pool multi-hop Wikipedia retrieval.
+Low-rank SVD compresses rare proper-noun entity names—the exact lexical anchors required in Wikipedia multi-hop QA—into noisy shared subspaces.
+Crucially, however, BESA-RAG delivers large, consistent gains on \emph{both} backbones (+20.30 / +27.20 points on BM25; +18.00 / +24.90 points on Hybrid-RRF), demonstrating that bridge-grounded graph control is orthogonal to the underlying retriever and can recover nearly 20 points of recall even when dense fusion introduces substantial noise.
+
+\paragraph{Limitations and Failure Boundaries.}
+We note three transparent limitations:
+(1) \textbf{Parallel 4-document chains (\texttt{bridge\_comparison}):} As shown in \cref{fig:stop_cat}, 2WikiMultiHopQA \texttt{bridge\_comparison} requires resolving \emph{two parallel} 2-hop chains (four articles). Because BESA-RAG runs a single sequential branch up to $T_{\max}=3$, it reaches only 2.3\% full recall here; spawning parallel sub-query branches per unresolved anchor is a natural extension.
+(2) \textbf{Deterministic extractor and zero-LLM reader:} Capitalization/quoting cues can miss lowercase technical terms, and our deterministic extractive reader intentionally avoids proprietary LLM variance to isolate retrieval and stopping; while \texttt{Ans-in-Ctx} reaches 79.80\%/78.60\%, evaluating end-to-end generative EM/F1 with neural readers remains future work.
+(3) \textbf{Neural dense retrievers:} Our dense component uses deterministic LSA rather than pretrained bi-encoders (\eg, BGE) due to local compute limits; integrating neural dense indexes requires no controller changes since $\mathcal{R}$ is treated strictly as a black box.
+
+\paragraph{Conclusion.}
+We presented \textbf{BESA-RAG}, a training-free, inspectable, graph-structured controller for multi-hop Agentic RAG.
+By maintaining an online query-local entity-passage bipartite graph and unifying Bridge-Salience sub-query formulation, a Dual-Criterion Evidence Sufficiency Gate, and Bridge-Coherent context pruning, BESA-RAG resolves the trade-off between premature stopping and over-retrieval drift without RL training, offline KG construction, or per-hop LLM judge calls.
+Across 2,000 open-pool multi-hop questions on HotpotQA and 2WikiMultiHopQA, BESA-RAG delivers +15.0 to +27.2 point gains in full supporting-fact recall over single-hop and fixed iterative baselines at lower hop budgets, while cutting premature stopping by up to an order of magnitude.

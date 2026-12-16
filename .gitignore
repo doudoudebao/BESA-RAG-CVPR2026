@@ -1,0 +1,18 @@
+# Large raw datasets (download via README instructions)
+data/*.json
+data/*.zip
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+.venv/
+
+# LaTeX auxiliary files (keep main.pdf and source .tex/.bib/.sty/.bst/figures)
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.synctex.gz

@@ -1,0 +1,129 @@
+\section{Method: BESA-RAG}
+\label{sec:method}
+
+\subsection{Problem Formulation}
+\label{sec:formulation}
+
+Given a multi-hop query $q$ and an open document corpus $\mathcal{C} = \{d_1, \dots, d_N\}$ with a black-box retriever $\mathcal{R}: \mathcal{Q} \to (\mathcal{C} \times \mathbb{R}_+)^k$, we formulate iterative Agentic RAG as a finite-horizon, budget-constrained sequential decision process over steps $t \in \{1, \dots, T_{\max}\}$.
+At step $t$, the agent issues sub-query $q_t$ (with $q_1 = q$), receives top-$k$ scored passages $\mathcal{R}(q_t)$, and updates its accumulated passage pool $\mathcal{D}_t = \mathcal{D}_{t-1} \cup \{d : (d, s) \in \mathcal{R}(q_t)\}$ with normalized scores $s_t(d)$.
+The controller must choose an action $a_t \in \{\textsc{Stop}, \textsc{Query}(q_{t+1})\}$ and, upon halting at step $T \le T_{\max}$, prune $\mathcal{D}_T$ to a fixed context budget of $K_{\text{ctx}}$ passages $\mathcal{D}^* \subseteq \mathcal{D}_T$ ($|\mathcal{D}^*| = K_{\text{ctx}}$).
+The goal is to maximize full supporting-fact coverage $\mathbb{I}[\mathcal{D}_{\text{gold}}(q) \subseteq \mathcal{D}^*]$ while minimizing average hops $\bar{T}$, premature stops, and over-retrieval.
+
+\subsection{Online Query-Local Evidence Graph}
+\label{sec:graph}
+
+Before retrieval begins, BESA-RAG parses $q$ using deterministic lexical span extraction (capitalized multi-word proper-noun phrases and quoted titles, stripping sentence-initial interrogatives) into a set of \emph{query anchor entities} $\mathcal{Q}_0$ and non-anchor \emph{predicate terms} $\mathcal{P}_0$.
+It also detects lightweight structural comparison cues (\eg, \emph{both}, \emph{same}, \emph{older}, \emph{earlier}, or polar questions with $|\mathcal{Q}_0| \ge 2$) via a boolean flag $\kappa(q) \in \{0, 1\}$.
+
+At each hop $t$, BESA-RAG constructs an online, query-local \emph{entity-passage bipartite evidence graph}:
+\begin{equation}
+  \mathcal{G}_t = (\mathcal{D}_t \cup \mathcal{E}_t, \, \mathcal{A}_t),
+  \label{eq:graph}
+\end{equation}
+where $\mathcal{D}_t$ are accumulated passages, $\mathcal{E}_t = \bigcup_{d \in \mathcal{D}_t} \mathrm{Ent}(d)$ are named entities extracted from passage sentences, and an edge $(d, e) \in \mathcal{A}_t$ records that entity $e$ appears in passage $d$ with positional weight $w_{\text{pos}}(d, e) = (1 + 0.22 \, \mathrm{sent\_idx}(d, e))^{-1}$, reflecting the encyclopedic convention that lead sentences carry core definitional and relational facts.
+Crucially, $\mathcal{G}_t$ contains at most $T_{\max} \cdot k$ document nodes (typically $\le 15$), requiring milliseconds to build with zero offline KG extraction.
+
+From $\mathcal{G}_t$, we identify two structurally distinct passage sets among the top-ranked pool:
+\begin{itemize}
+    \item \textbf{Anchor-matched passages} $\mathcal{D}_t^{\text{anc}}$: passages whose normalized title $\tau(d)$ matches any query anchor $a \in \mathcal{Q}_0$ (via exact/substring match of length $\ge 4$ or token Jaccard overlap $\ge 0.70$).
+    \item \textbf{Bridge-resolved passages} $\mathcal{D}_t^{\text{br}}$: passages $d_2 \in \mathcal{D}_t$ ($d_2 \neq d_1$) whose title $\tau(d_2)$ is explicitly mentioned in an anchor passage $d_1 \in \mathcal{D}_t^{\text{anc}}$ (or symmetrically, $\tau(d_1) \in \mathrm{Ent}(d_2)$), forming a verified 2-hop bridge edge $(d_1, d_2) \in \mathcal{B}_t$.
+\end{itemize}
+
+\subsection{Bridge-Salience Sub-Query Formulation}
+\label{sec:salience}
+
+Standard pseudo-relevance feedback~\cite{lavrenko2001prf} expands queries with high-frequency words, while naive entity iteration expands arbitrary mentions—both frequently latch onto distractors or re-retrieve already-visited pages.
+To guide exploration strictly toward unresolved bridge documents, BESA-RAG scores every unvisited candidate entity $e \in \mathcal{E}_t \setminus (\mathcal{Q}_0 \cup \mathcal{H}_{t-1})$ appearing in the top-$m$ passages ($m=4$) by its \emph{Bridge Salience}:
+\begin{equation}
+  \begin{aligned}
+  S_{\text{br}}(e \mid \mathcal{G}_t) = \!\!\sum_{d \in \mathcal{D}_t^{(m)} : (d, e) \in \mathcal{A}_t} \!\! &\tilde{s}_t(d) \, \beta_{\text{anc}}(d) \, w_{\text{pos}}(d, e) \\[-2pt]
+  &\times \nu_t(e) \, \mathrm{IDF}(e) \, \rho(e),
+  \end{aligned}
+  \label{eq:salience}
+\end{equation}
+where $\tilde{s}_t(d) = s_t(d) / \max_{d'} s_t(d')$ is the normalized passage score, $\beta_{\text{anc}}(d) = 1.6$ if $d \in \mathcal{D}_t^{\text{anc}}$ else $0.75$ (favoring entities linked to query anchors), $\nu_t(e) = 0.15$ if $e \in \{\tau(d) : d \in \mathcal{D}_t\}$ else $1.0$ (penalizing entities whose article is already retrieved), $\mathrm{IDF}(e) = \log\frac{N+1}{\mathrm{df}(e)+1} + 0.5$ suppresses ubiquitous generic entities, and $\rho(e) = 1.35$ if $e$ matches a known corpus title index else $0.60$.
+
+For comparison queries ($\kappa(q)=1$) with an uncovered anchor $a^* \in \mathcal{Q}_0$, BESA-RAG directly targets $q_{t+1} = \mathrm{concat}(a^*, \mathcal{P}_0)$.
+Otherwise, it selects the top-salience bridge entity $e^* = \arg\max_e S_{\text{br}}(e \mid \mathcal{G}_t)$, appends it to the visited history $\mathcal{H}_t = \mathcal{H}_{t-1} \cup \{e^*\}$, and issues the focused sub-query:
+\begin{equation}
+  q_{t+1} = \mathrm{concat}(e^*, \, \mathcal{P}_0),
+  \label{eq:subquery}
+\end{equation}
+pairing the candidate bridge entity with the query's unresolved predicate terms.
+
+\subsection{Dual-Criterion Evidence Sufficiency Gate}
+\label{sec:gate}
+
+Scalar retrieval scores conflate single-entity relevance with multi-hop completeness.
+BESA-RAG decouples these via two explicit, complementary sufficiency criteria computed on $\mathcal{G}_t$:
+
+\paragraph{1. Structural Coverage $C(\mathcal{G}_t) \in [0, 1]$.}
+Let $\mathrm{AncCov}(\mathcal{G}_t) = |\mathcal{Q}_0^{\text{cov}}| / \max(|\mathcal{Q}_0|, 1)$ denote the fraction of query anchors matched in $\mathcal{D}_t$, and let $\mathrm{BrRes}(\mathcal{G}_t) = \mathbb{I}[|\mathcal{D}_t^{\text{br}}| \ge 1]$ indicate whether at least one 2-hop bridge link is resolved.
+We define:
+\begin{equation}
+  {\small
+  C(\mathcal{G}_t) =
+  \begin{cases}
+    \mathrm{AncCov}(\mathcal{G}_t), & \kappa(q){=}1 \land |\mathcal{Q}_0|{\ge}2, \\
+    0.45\,\mathrm{AncCov}(\mathcal{G}_t){+}0.55\,\mathrm{BrRes}(\mathcal{G}_t), & \text{else.}
+  \end{cases}
+  }
+  \label{eq:cov}
+\end{equation}
+This asymmetric formulation has two direct consequences: (i) on comparison queries where Hop-1 already retrieves both compared entities' articles, $C(\mathcal{G}_1) = 1.0$, enabling immediate 1-hop halting; (ii) on bridge queries, even a perfect Hop-1 anchor match yields $C(\mathcal{G}_1) \le 0.45 < \tau_{\text{cov}}$ until a connected bridge document is actually retrieved, structurally preventing premature stopping.
+
+\paragraph{2. Submodular Marginal Information Gain $\Delta I_t$.}
+We define a monotone submodular evidence utility $I(\mathcal{D}_t)$ over covered query anchors, unique resolved bridge edges (capped at 3), and IDF-weighted novel document titles:
+\begin{equation}
+  \begin{aligned}
+  I(\mathcal{D}_t) &= 2.0\,|\mathcal{Q}_0^{\text{cov}}| + 2.5\,\min(|\mathcal{B}_t|, 3) \\[-2pt]
+  &\quad + 0.5\!\!\sum_{u \in \mathcal{U}_t \setminus \mathcal{Q}_0^{\text{cov}}}\!\!\min\!\left(\tfrac{\mathrm{IDF}(u)}{5}, 1.5\right),
+  \end{aligned}
+  \label{eq:utility}
+\end{equation}
+and measure the relative marginal gain at step $t > 1$ as:
+\begin{equation}
+  \Delta I_t = \frac{I(\mathcal{D}_t) - I(\mathcal{D}_{t-1})}{\max(I(\mathcal{D}_t), \, 10^{-6})}.
+  \label{eq:gain}
+\end{equation}
+
+\paragraph{Stopping Policy.}
+BESA-RAG halts at step $t$ ($a_t = \textsc{Stop}$) if any of the following holds: (a) $t = 1$, $\kappa(q) = 1$, and $C(\mathcal{G}_1) \ge 0.99$ (comparison anchors already covered); (b) $C(\mathcal{G}_t) \ge \tau_{\text{cov}}$ and ($\Delta I_t \le \epsilon_{\text{gain}}$ or $C(\mathcal{G}_t) \ge 0.95$); (c) $t \ge 2$ and $\Delta I_t \le 0.02$ (evidence saturation); or (d) $t = T_{\max}$.
+
+\subsection{Bridge-Coherent Context Pruning}
+\label{sec:pruning}
+
+Upon halting at step $T$, $\mathcal{D}_T$ may contain up to $T \cdot k$ passages with distracting near-duplicates from later hops.
+Rather than keeping the top-$K_{\text{ctx}}$ passages by raw retrieval score, BESA-RAG scores each $d \in \mathcal{D}_T$ by joint retrieval relevance and graph-chain coherence:
+\begin{equation}
+  \begin{aligned}
+  \Phi(d) &= 0.50\,\tilde{s}_T(d) + 0.35\,\tilde{s}_1(d) + 0.45\,\mathbb{I}[d \in \mathcal{D}_T^{\text{anc}}] \\[-2pt]
+  &\quad + 0.55\,\mathbb{I}[d \in \mathcal{D}_T^{\text{br}}] + 0.35\,\mathbb{I}[\tau(d) \sim \mathcal{Q}_0],
+  \end{aligned}
+  \label{eq:pruning}
+\end{equation}
+where $\tilde{s}_1(d)$ preserves initial query alignment (0 if $d$ was not retrieved at Hop-1) and $\mathbb{I}[\tau(d) \sim \mathcal{Q}_0]$ indicates a direct anchor title match.
+Selecting the top-$K_{\text{ctx}}$ passages under $\Phi(d)$ promotes complete anchor-bridge chains into the final context window while demoting isolated distractors.
+\Cref{alg:besa} summarizes the full control loop.
+
+\begin{algorithm}[t]
+\caption{BESA-RAG Control Loop}
+\label{alg:besa}
+\begin{algorithmic}[1]
+\Require Query $q$, retriever $\mathcal{R}$, budget $T_{\max}$, thresholds $(\tau_{\text{cov}}, \epsilon_{\text{gain}})$, context size $K_{\text{ctx}}$
+\State Extract anchors $\mathcal{Q}_0$, predicates $\mathcal{P}_0$, comparison flag $\kappa(q)$
+\State $\mathcal{D}_0 \leftarrow \emptyset$, $\mathcal{H}_0 \leftarrow \emptyset$, $q_1 \leftarrow q$, $I_0 \leftarrow 0$
+\For{$t = 1$ to $T_{\max}$}
+    \State Retrieve top-$k$ passages $\mathcal{R}(q_t)$; update pool $\mathcal{D}_t$ and scores $s_t$
+    \State Build online evidence graph $\mathcal{G}_t$ (\cref{eq:graph}); identify $\mathcal{D}_t^{\text{anc}}, \mathcal{D}_t^{\text{br}}$
+    \State Compute $C(\mathcal{G}_t)$ (\cref{eq:cov}), $I(\mathcal{D}_t)$ (\cref{eq:utility}), and $\Delta I_t$ (\cref{eq:gain})
+    \If{Dual-Criterion Sufficiency Gate triggers \textbf{or} $t = T_{\max}$}
+        \State \textbf{break}
+    \EndIf
+    \State Select next bridge entity $e^*$ via $S_{\text{br}}$ (\cref{eq:salience}); $\mathcal{H}_t \leftarrow \mathcal{H}_{t-1} \cup \{e^*\}$
+    \State Formulate $q_{t+1}$ (\cref{eq:subquery})
+\EndFor
+\State Prune $\mathcal{D}_t$ to top-$K_{\text{ctx}}$ passages $\mathcal{D}^*$ by $\Phi(d)$ (\cref{eq:pruning})
+\State \Return $\mathcal{D}^*$
+\end{algorithmic}
+\end{algorithm}

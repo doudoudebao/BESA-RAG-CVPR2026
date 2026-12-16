@@ -1,0 +1,13 @@
+\section{Limitations and Conclusion}
+\label{sec:conclusion}
+
+\paragraph{Limitations.}
+Our study has three deliberate scope boundaries that point to clear future work.
+First, as shown in \cref{fig:stopping_cats}(b), \method's sequential single-branch controller underperforms on 2WikiMultiHopQA \texttt{bridge\_comparison} queries requiring four supporting passages across two parallel 2-hop chains; extending \method with parallel multi-branch evidence graphs and distinguishing \emph{direct} vs.\ \emph{bridged} comparison queries is a natural next step.
+Second, our entity extraction uses lightweight lexical proper-noun heuristics to keep inference strictly training-free and LLM-free; integrating a compact named-entity recognizer or neural dense bi-encoder (\eg, BGE/Contriever) could further improve recall on lowercase or implicit conceptual bridges.
+Third, our downstream QA evaluation uses a deterministic extractive span reader to isolate retrieval and stopping effects without LLM confounding; coupling \method with open-weight generative LLMs is an immediate avenue for end-to-end token-cost benchmarking.
+
+\paragraph{Conclusion.}
+We introduced \method, a training-free, inspectable Agentic RAG controller that unifies online query-local entity-passage evidence graphs, bridge-salience sub-query formulation, a dual-criterion evidence sufficiency gate, and bridge-coherent context pruning.
+Across 2,000 multi-hop test queries on HotpotQA and 2WikiMultiHopQA shared open pools, \method consistently outperforms single-hop, fixed-iteration, and scalar adaptive baselines across both Hybrid-RRF and BM25 backbones---improving \texttt{Full-SF@5} by +15.0 to +23.3 percentage points over fixed 3-hop entity iteration while reducing average retrieval hops and slashing premature stopping by up to 11$\times$.
+All code, corpus construction scripts, and experiment logs are released for full reproducibility.
