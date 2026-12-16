@@ -61,10 +61,10 @@ BESA-RAG decouples these via two explicit, complementary sufficiency criteria co
 Let $\mathrm{AncCov}(\mathcal{G}_t) = |\mathcal{Q}_0^{\text{cov}}| / \max(|\mathcal{Q}_0|, 1)$ denote the fraction of query anchors matched in $\mathcal{D}_t$, and let $\mathrm{BrRes}(\mathcal{G}_t) = \mathbb{I}[|\mathcal{D}_t^{\text{br}}| \ge 1]$ indicate whether at least one 2-hop bridge link is resolved.
 We define:
 \begin{equation}
-  {\small
+  {\footnotesize
   C(\mathcal{G}_t) =
   \begin{cases}
-    \mathrm{AncCov}(\mathcal{G}_t), & \kappa(q){=}1 \land |\mathcal{Q}_0|{\ge}2, \\
+    \mathrm{AncCov}(\mathcal{G}_t), & \kappa(q){=}1, |\mathcal{Q}_0|{\ge}2, \\
     0.45\,\mathrm{AncCov}(\mathcal{G}_t){+}0.55\,\mathrm{BrRes}(\mathcal{G}_t), & \text{else.}
   \end{cases}
   }

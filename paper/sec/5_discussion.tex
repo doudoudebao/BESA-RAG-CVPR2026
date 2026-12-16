@@ -14,5 +14,4 @@ We note three transparent limitations:
 
 \paragraph{Conclusion.}
 We presented \textbf{BESA-RAG}, a training-free, inspectable, graph-structured controller for multi-hop Agentic RAG.
-By maintaining an online query-local entity-passage bipartite graph and unifying Bridge-Salience sub-query formulation, a Dual-Criterion Evidence Sufficiency Gate, and Bridge-Coherent context pruning, BESA-RAG resolves the trade-off between premature stopping and over-retrieval drift without RL training, offline KG construction, or per-hop LLM judge calls.
-Across 2,000 open-pool multi-hop questions on HotpotQA and 2WikiMultiHopQA, BESA-RAG delivers +15.0 to +27.2 point gains in full supporting-fact recall over single-hop and fixed iterative baselines at lower hop budgets, while cutting premature stopping by up to an order of magnitude.
+By unifying an online query-local entity-passage graph, Bridge-Salience sub-query formulation, a Dual-Criterion Evidence Sufficiency Gate, and Bridge-Coherent pruning, BESA-RAG resolves premature stopping and over-retrieval drift without RL training, offline KGs, or per-hop LLM calls—achieving +15.0 to +27.2 point Full-SF@5 gains across 2,000 open-pool multi-hop queries on HotpotQA and 2WikiMultiHopQA at lower hop budgets.
